@@ -1,0 +1,37 @@
+
+# Ambiente Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Credenciais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Memória e dados privados
+memory/*.db*
+memory/*.sqlite*
+memory/*.json
+logs/
+workspace/
+datasets/
+
+# Modelos de inteligência artificial
+models/
+checkpoints/
+*.gguf
+*.safetensors
+*.pt
+*.pth
+
+# Configurações locais
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
