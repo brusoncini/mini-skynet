@@ -1,38 +1,104 @@
 
-from core.llm import LocalLLM
 import requests
+
+from core.llm import LocalLLM
+from config.settings import VERSION, NAME
+
+
+def show_help():
+    print("\nCOMANDOS DISPONÍVEIS")
+    print("/help   - Exibir comandos")
+    print("/clear  - Limpar memória")
+    print("/stats  - Exibir métricas")
+    print("/status - Exibir informações")
+    print("/exit   - Encerrar sistema\n")
+
+
+def show_stats(llm):
+
+    metrics = llm.last_metrics
+
+    if not metrics:
+        print("\nNenhuma métrica disponível.\n")
+        return
+
+    print("\n--- TELEMETRIA ---")
+    print(f"Tokens de entrada: {metrics['input_tokens']}")
+    print(f"Tokens gerados: {metrics['tokens']}")
+    print(
+        f"Velocidade: "
+        f"{metrics['tokens_per_second']:.2f} tokens/s"
+    )
+    print(
+        f"Tempo de geração: "
+        f"{metrics['generation_time']:.2f}s"
+    )
+    print(
+        f"Tempo total: "
+        f"{metrics['total_time']:.2f}s"
+    )
+    print("------------------\n")
 
 
 def main():
+
     llm = LocalLLM()
 
-    print("=" * 50)
-    print("MINI SKYNET - V0.1.0")
+    print("=" * 55)
+    print(f"{NAME} - V{VERSION}")
     print("Sistema de Inteligência Artificial Local")
-    print("=" * 50)
-    print("Status: Interface inicializada")
-    print("Modelo:", llm.model)
-    print("Digite /exit para encerrar.\n")
+    print("=" * 55)
+    print(f"Modelo: {llm.model}")
+    print("Digite /help para visualizar os comandos.\n")
 
     while True:
+
         try:
             prompt = input("Você > ").strip()
-
-            if prompt.lower() == "/exit":
-                print("MINI SKYNET encerrada.")
-                break
 
             if not prompt:
                 continue
 
-            print("\nMINI SKYNET processando...\n")
+            command = prompt.lower()
 
-            response = llm.generate(prompt)
+            if command == "/exit":
+                print("Sistema encerrado.")
+                break
 
-            print(f"MINI SKYNET > {response}\n")
+            if command == "/help":
+                show_help()
+                continue
+
+            if command == "/clear":
+                llm.clear_memory()
+                print("Memória da sessão apagada.\n")
+                continue
+
+            if command == "/stats":
+                show_stats(llm)
+                continue
+
+            if command == "/status":
+                print(f"\nVersão: {VERSION}")
+                print(f"Modelo: {llm.model}")
+                print(
+                    f"Mensagens na memória: "
+                    f"{len(llm.history)}\n"
+                )
+                continue
+
+            print("\nMINI SKYNET > ", end="", flush=True)
+
+            for chunk in llm.generate(prompt):
+                print(chunk, end="", flush=True)
+
+            print("\n")
 
         except requests.exceptions.RequestException as error:
-            print(f"Erro de comunicação: {error}\n")
+            print(f"\nErro de comunicação: {error}\n")
+
+        except (RuntimeError, ValueError) as error:
+            print(f"\nErro de processamento: {error}\n")
 
         except (KeyboardInterrupt, EOFError):
             print("\nSistema encerrado.")
