@@ -1,8 +1,10 @@
 
 import requests
+import logging
+from pathlib import Path
+from core.agent import Agent
 
-from core.llm import LocalLLM
-from config.settings import VERSION, NAME
+from config.settings import VERSION, NAME, DEBUG_MODE
 
 
 def show_help():
@@ -42,7 +44,8 @@ def show_stats(llm):
 
 def main():
 
-    llm = LocalLLM()
+    logging.basicConfig(level=logging.DEBUG if DEBUG_MODE else logging.WARNING)
+    llm = Agent(Path(__file__).resolve().parent / "workspace", approve=lambda message: input(f"\n{message} [s/N] ").strip().lower() == "s")
 
     print("=" * 55)
     print(f"{NAME} - V{VERSION}")
