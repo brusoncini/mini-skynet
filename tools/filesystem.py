@@ -1,10 +1,24 @@
 
+import ast
+from collections import Counter
 from pathlib import Path
 
 from security.permissions import (
     WorkspaceSecurity,
     PermissionDenied
 )
+
+
+def assertion_inputs(source):
+    """Chamadas avaliadas em comparações de igualdade do unittest."""
+    inputs = Counter()
+    for node in ast.walk(ast.parse(source)):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in {'assertEqual', 'assertAlmostEqual'}):
+            for arg in node.args[:2]:
+                if isinstance(arg, ast.Call):
+                    inputs[ast.unparse(arg)] += 1
+    return inputs
 
 
 class FileSystemTools:
@@ -16,6 +30,7 @@ class FileSystemTools:
 
     def __init__(self, workspace: str | Path):
         self.security = WorkspaceSecurity(workspace)
+        self.preserve_inputs = False
 
     def list_files(self, path: str = ".") -> list[dict]:
         directory = self.security.validate_path(path)
@@ -180,6 +195,25 @@ class FileSystemTools:
             self.security.validate_file(path)
         elif target.exists():
             raise FileExistsError('Arquivo já existe; leia antes de substituir.')
+        # Compila sem executar: também detecta erros que ast.parse não detecta.
+        if target.suffix.lower() == '.py':
+            try:
+                compile(data, path, 'exec', dont_inherit=True)
+            except SyntaxError as error:
+                raise SyntaxError(
+                    f'{path}: linha {error.lineno}, coluna {error.offset}: '
+                    f'{error.msg}. Gravação bloqueada; corrija o código e tente novamente.'
+                ) from error
+        if mode == 'replace':
+            original = target.read_bytes()
+            if self.preserve_inputs and target.suffix.lower() == '.py':
+                missing = assertion_inputs(original) - assertion_inputs(data)
+                if missing:
+                    raise ValueError("Gravação bloqueada. Mantenha exatamente estas chamadas: "
+                                     + ", ".join(missing) + ". Corrija apenas os resultados esperados "
+                                     "usando as saídas observadas nas falhas dos testes.")
+            if original == data:
+                return {'path': path, 'mode': mode, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'verified': True, 'changed': False, 'message': 'Conteúdo idêntico; nenhuma alteração realizada.'}
         target.parent.mkdir(parents=True, exist_ok=True)
         if mode == 'create':
             with target.open('xb') as stream:
@@ -195,7 +229,7 @@ class FileSystemTools:
                     os.unlink(temporary)
         if self.security.validate_file(path).read_bytes() != data:
             raise IOError('Verificação da escrita falhou.')
-        return {'path': path, 'mode': mode, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'verified': True}
+        return {'path': path, 'mode': mode, 'bytes': len(data), 'sha256': hashlib.sha256(data).hexdigest(), 'verified': True, 'changed': True}
 
     def edit_file(self, path: str, old: str, new: str) -> dict:
         target = self.security.validate_file(path)

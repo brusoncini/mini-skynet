@@ -46,7 +46,7 @@ class ToolRegistry:
     def native_tools(self):
         return [{"type": "function", "function": {"name": t["name"],
                  "description": t["description"], "parameters": {"type": "object",
-                 "properties": {k: {"type": v["type"], **({"default": v["default"]} if "default" in v else {})} for k, v in t["parameters"].items()},
+                 "properties": {k: {"type": v["type"], **({"enum": ["create", "replace"]} if k == "mode" else {}), **({"default": v["default"]} if "default" in v else {})} for k, v in t["parameters"].items()},
                  "required": [k for k, v in t["parameters"].items() if v["required"]],
                  "additionalProperties": False}}} for t in self.get_tools()]
 

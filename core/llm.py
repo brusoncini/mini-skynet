@@ -17,13 +17,16 @@ class LocalLLM:
         # Texto fica em buffer até sabermos se a rodada é uma chamada de ferramenta.
         with requests.post(f'{self.base_url}/api/chat', json=payload, stream=True,
                            timeout=REQUEST_TIMEOUT) as response:
-            response.raise_for_status()
+            try:
+                response.raise_for_status()
+            except requests.HTTPError as error:
+                raise RuntimeError(f'Ollama HTTP {response.status_code}: {response.text[:500]}') from error
             for line in response.iter_lines():
                 if not line:
                     continue
                 data = json.loads(line)
                 if 'error' in data:
-                    raise RuntimeError('Erro retornado pelo Ollama.')
+                    raise RuntimeError('Erro retornado pelo Ollama: ' + str(data['error'])[:500])
                 msg = data.get('message', {})
                 content.append(msg.get('content', ''))
                 calls.extend(msg.get('tool_calls') or [])

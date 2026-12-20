@@ -7,7 +7,7 @@ import requests
 from core.agent import Agent
 
 
-MODEL = "qwen3:8b"
+from config.settings import MODEL
 URL = "http://localhost:11434/api/chat"
 MAX_ROUNDS = 5
 
